@@ -4,6 +4,7 @@ import com.vitalwatch.app.BuildConfig
 import com.vitalwatch.app.data.remote.api.AuthApi
 import com.vitalwatch.app.data.remote.api.ReadingApi
 import com.vitalwatch.app.data.remote.interceptor.AuthInterceptor
+import com.vitalwatch.app.data.remote.interceptor.TokenRefreshInterceptor
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -35,10 +36,14 @@ object NetworkModule {
     @Singleton
     fun provideOkHttpClient(
         authInterceptor: AuthInterceptor,
+        tokenRefreshInterceptor: TokenRefreshInterceptor,
         loggingInterceptor: HttpLoggingInterceptor
     ): OkHttpClient {
         return OkHttpClient.Builder()
             .addInterceptor(authInterceptor)
+            // TokenRefreshInterceptor must be added as a network interceptor
+            // so it can intercept 401 responses and retry with a fresh token.
+            .addNetworkInterceptor(tokenRefreshInterceptor)
             .addInterceptor(loggingInterceptor)
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)

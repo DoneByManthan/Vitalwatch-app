@@ -27,14 +27,15 @@ fun SplashScreen(
     onNavigateToLogin: () -> Unit,
     onNavigateToDashboard: () -> Unit
 ) {
-    val scale = remember { Animatable(0f) }
+    val currentIsLoggedIn by rememberUpdatedState(isLoggedIn)
+    val scale = remember { Animatable(0.8f) }
     val alpha = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
         scale.animateTo(1f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy))
         alpha.animateTo(1f, animationSpec = tween(500))
-        delay(1500)
-        if (isLoggedIn) onNavigateToDashboard() else onNavigateToLogin()
+        delay(1000)
+        if (currentIsLoggedIn) onNavigateToDashboard() else onNavigateToLogin()
     }
 
     Box(

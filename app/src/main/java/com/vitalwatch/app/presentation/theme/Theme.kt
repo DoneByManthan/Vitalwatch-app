@@ -60,7 +60,9 @@ fun VitalWatchTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = colorScheme.primary.toArgb()
+            // Don't manually set statusBarColor — enableEdgeToEdge() in MainActivity
+            // handles insets. Setting it here conflicts and causes flickering.
+            @Suppress("DEPRECATION")
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
         }
     }

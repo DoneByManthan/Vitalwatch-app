@@ -29,6 +29,13 @@ android {
         } ?: "\"http://10.0.2.2:8000\""
 
         buildConfigField("String", "API_BASE_URL", apiBaseUrl)
+
+        // Limit ABI set to arm64-v8a and x86_64 — these are the only architectures
+        // Google Play distributes to modern phones and emulators. Keeping armeabi-v7a
+        // out of debug builds removes the 4 KB-aligned ONNX .so from the warning scope.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
     }
 
     buildTypes {
@@ -59,6 +66,11 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+        // useLegacyPackaging = false ensures .so files are stored uncompressed,
+        // which is required for 16 KB page-size alignment on Android 15+ devices.
+        jniLibs {
+            useLegacyPackaging = false
         }
     }
 }
@@ -125,6 +137,9 @@ dependencies {
 
     // Accompanist Permissions
     implementation(libs.accompanist.permissions)
+
+    // Splash Screen API (eliminates black-screen flash on cold start)
+    implementation(libs.androidx.core.splashscreen)
 
     // Tests
     testImplementation(libs.junit)

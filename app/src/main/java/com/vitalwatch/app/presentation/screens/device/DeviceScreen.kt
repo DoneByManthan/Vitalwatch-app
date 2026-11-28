@@ -14,7 +14,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.vitalwatch.app.ble.BleState
+import com.vitalwatch.app.presentation.permissions.rememberBlePermissionRequester
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -24,8 +26,19 @@ fun DeviceScreen(
 ) {
     val bleState by viewModel.bleState.collectAsStateWithLifecycle()
     val isBleEnabled = viewModel.isBluetoothEnabled()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val requestBlePermissions = rememberBlePermissionRequester(
+        onGranted = viewModel::startScan,
+        onDenied = {
+            scope.launch {
+                snackbarHostState.showSnackbar("Bluetooth permissions are needed to find your watch.")
+            }
+        }
+    )
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Device Manager", fontWeight = FontWeight.SemiBold) },
@@ -107,7 +120,7 @@ fun DeviceScreen(
                             title = "No Device Connected",
                             subtitle = "Tap to scan for a nearby VitalWatch",
                             actionText = "Scan",
-                            onAction = { viewModel.startScan() },
+                            onAction = requestBlePermissions,
                             enabled = isBleEnabled
                         )
                     }

@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 fun MeasurementSheet(
     bleState: BleState,
     inferenceResult: InferenceResult?,
+    inferenceError: String?,
     onDismiss: () -> Unit
 ) {
     var autoDismissCountdown by remember { mutableIntStateOf(5) }
@@ -90,6 +91,13 @@ fun MeasurementSheet(
                     is BleState.MeasurementComplete -> {
                         if (inferenceResult != null) {
                             InferenceResultContent(result = inferenceResult, countdown = autoDismissCountdown)
+                        } else if (inferenceError != null) {
+                            BleStatusContent(
+                                icon = Icons.Default.Error,
+                                title = "Prediction unavailable",
+                                subtitle = inferenceError,
+                                isError = true
+                            )
                         } else {
                             BleStatusContent(icon = Icons.Default.CheckCircle, title = "Done!", subtitle = "Processing results...")
                         }

@@ -12,6 +12,7 @@ import com.vitalwatch.app.domain.repository.ReadingRepository
 import com.vitalwatch.app.domain.usecase.DashboardData
 import com.vitalwatch.app.domain.usecase.GetDashboardUseCase
 import com.vitalwatch.app.inference.OnnxInferenceEngine
+import com.vitalwatch.app.inference.InferenceEngineState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -25,7 +26,8 @@ data class DashboardUiState(
     val pendingCount: Int = 0,
     val isLoading: Boolean = true,
     val showMeasurementSheet: Boolean = false,
-    val inferenceResult: InferenceResult? = null
+    val inferenceResult: InferenceResult? = null,
+    val inferenceError: String? = null
 )
 
 @HiltViewModel
@@ -68,38 +70,62 @@ class DashboardViewModel @Inject constructor(
             bleManager.state.collect { state ->
                 if (state is BleState.MeasurementComplete) {
                     val features = state.features
-                    val currentBleConnected = bleManager.state.value
-                    val signalQuality = 85 // default; could come from device status char
+                    val engineState = inferenceEngine.state.first {
+                        it !is InferenceEngineState.Loading
+                    }
+                    if (engineState is InferenceEngineState.Unavailable) {
+                        _uiState.update { it.copy(inferenceError = engineState.message) }
+                        return@collect
+                    }
+
+                    // Read actual signal quality from device status (default 85 if unavailable)
+                    val bleConnected = bleManager.state.value
+                    val signalQuality = if (bleConnected is BleState.Connected) {
+                        // Battery level is used as a proxy until a dedicated signal quality
+                        // characteristic is exposed by the firmware.
+                        bleConnected.battery.coerceIn(0, 100)
+                    } else {
+                        85
+                    }
 
                     val result = inferenceEngine.predict(features, signalQuality)
-                    if (result != null) {
-                        _uiState.update { it.copy(inferenceResult = result) }
-                        // Save to DB
-                        val session = authRepository.getCurrentUser()
-                        val reading = Reading(
-                            id = UUID.randomUUID().toString(),
-                            patientId = session?.patientId ?: "local",
-                            timestamp = features.timestamp,
-                            glucoseMgdl = result.glucoseMgdl,
-                            systolicMmhg = result.systolicMmhg,
-                            diastolicMmhg = result.diastolicMmhg,
-                            heartRateBpm = result.heartRateBpm,
-                            spo2Percent = 98f,
-                            signalQuality = signalQuality,
-                            hrvFeaturesJson = features.toString(),
-                            syncStatus = SyncStatus.PENDING,
-                            syncedAt = null,
-                            createdAt = System.currentTimeMillis()
-                        )
-                        readingRepository.saveReading(reading)
+                    if (result == null) {
+                        _uiState.update {
+                            it.copy(inferenceError = "The glucose model could not produce a result.")
+                        }
+                        return@collect
                     }
+
+                    _uiState.update { it.copy(inferenceResult = result, inferenceError = null) }
+                    // Save to DB
+                    val session = authRepository.getCurrentUser()
+                    val reading = Reading(
+                        id = UUID.randomUUID().toString(),
+                        patientId = session?.patientId ?: "local",
+                        timestamp = features.timestamp,
+                        glucoseMgdl = result.glucoseMgdl,
+                        systolicMmhg = result.systolicMmhg,
+                        diastolicMmhg = result.diastolicMmhg,
+                        heartRateBpm = result.heartRateBpm,
+                        // SpO2 is not yet streamed from watch firmware;
+                        // placeholder until dedicated characteristic added.
+                        spo2Percent = 98f,
+                        signalQuality = signalQuality,
+                        hrvFeaturesJson = features.toString(),
+                        syncStatus = SyncStatus.PENDING,
+                        syncedAt = null,
+                        createdAt = System.currentTimeMillis()
+                    )
+                    readingRepository.saveReading(reading)
                 }
             }
         }
     }
 
     fun startMeasurement() {
-        _uiState.update { it.copy(showMeasurementSheet = true) }
+        _uiState.update {
+            it.copy(showMeasurementSheet = true, inferenceResult = null, inferenceError = null)
+        }
         if (bleManager.state.value is BleState.Connected) {
             bleManager.startMeasurement()
         } else {
@@ -108,6 +134,8 @@ class DashboardViewModel @Inject constructor(
     }
 
     fun dismissMeasurementSheet() {
-        _uiState.update { it.copy(showMeasurementSheet = false, inferenceResult = null) }
+        _uiState.update {
+            it.copy(showMeasurementSheet = false, inferenceResult = null, inferenceError = null)
+        }
     }
 }

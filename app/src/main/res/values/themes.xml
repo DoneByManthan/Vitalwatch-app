@@ -1,5 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Base application theme: use Theme.SplashScreen so the system splash
+         shows the correct background before Compose renders, preventing black screen. -->
+    <style name="Theme.Vitalwatch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#1B6CA8</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Vitalwatch.Main</item>
+    </style>
 
-    <style name="Theme.Vitalwatch" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- The theme applied after the splash screen is gone — no ActionBar, edge-to-edge Compose -->
+    <style name="Theme.Vitalwatch.Main" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F8F9FA</item>
+        <item name="android:statusBarColor">#1B6CA8</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>

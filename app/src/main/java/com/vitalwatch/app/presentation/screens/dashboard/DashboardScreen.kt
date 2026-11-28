@@ -15,6 +15,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vitalwatch.app.presentation.components.GlucoseCard
 import com.vitalwatch.app.presentation.components.ReadingCard
+import com.vitalwatch.app.presentation.permissions.rememberBlePermissionRequester
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -26,8 +28,19 @@ fun DashboardScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val bleState by viewModel.bleState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val requestBlePermissions = rememberBlePermissionRequester(
+        onGranted = viewModel::startMeasurement,
+        onDenied = {
+            scope.launch {
+                snackbarHostState.showSnackbar("Bluetooth permissions are needed to start a measurement.")
+            }
+        }
+    )
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -61,7 +74,7 @@ fun DashboardScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { viewModel.startMeasurement() },
+                onClick = requestBlePermissions,
                 icon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
                 text = { Text("Start Measurement", fontWeight = FontWeight.Medium) },
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -142,6 +155,7 @@ fun DashboardScreen(
         MeasurementSheet(
             bleState = bleState,
             inferenceResult = uiState.inferenceResult,
+            inferenceError = uiState.inferenceError,
             onDismiss = { viewModel.dismissMeasurementSheet() }
         )
     }

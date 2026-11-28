@@ -10,25 +10,51 @@ import com.google.gson.reflect.TypeToken
 import com.vitalwatch.app.domain.model.HRVFeatures
 import com.vitalwatch.app.domain.model.InferenceResult
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.nio.FloatBuffer
+import java.io.FileNotFoundException
 import javax.inject.Inject
 import javax.inject.Singleton
+
+sealed class InferenceEngineState {
+    object Loading : InferenceEngineState()
+    object Ready : InferenceEngineState()
+    data class Unavailable(val message: String) : InferenceEngineState()
+}
 
 @Singleton
 class OnnxInferenceEngine @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) {
     private val tag = "OnnxInferenceEngine"
+    private val _state = MutableStateFlow<InferenceEngineState>(InferenceEngineState.Loading)
+    val state: StateFlow<InferenceEngineState> = _state.asStateFlow()
     private var ortEnv: OrtEnvironment? = null
     private var ortSession: OrtSession? = null
     private var normParams: NormalizationParams? = null
-    private var isInitialized = false
 
     init {
-        try {
-            initEngine()
-        } catch (e: Exception) {
-            Log.e(tag, "Failed to initialize ONNX engine", e)
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                initEngine()
+            } catch (e: Exception) {
+                ortSession?.close()
+                ortSession = null
+                ortEnv?.close()
+                ortEnv = null
+                val message = if (e is FileNotFoundException) {
+                    "Required inference asset is missing: ${e.message}"
+                } else {
+                    "Unable to initialize the glucose inference model: ${e.message ?: "unknown error"}"
+                }
+                _state.value = InferenceEngineState.Unavailable(message)
+                Log.e(tag, "Failed to initialize ONNX engine", e)
+            }
         }
     }
 
@@ -51,12 +77,12 @@ class OnnxInferenceEngine @Inject constructor(
             )
         }
         normParams = NormalizationParams(featMap)
-        isInitialized = true
+        _state.value = InferenceEngineState.Ready
         Log.d(tag, "ONNX inference engine initialized")
     }
 
     fun predict(features: HRVFeatures, signalQuality: Int): InferenceResult? {
-        if (!isInitialized) {
+        if (_state.value !is InferenceEngineState.Ready) {
             Log.w(tag, "Engine not initialized")
             return null
         }
@@ -130,6 +156,8 @@ class OnnxInferenceEngine @Inject constructor(
     fun close() {
         ortSession?.close()
         ortEnv?.close()
-        isInitialized = false
+        ortSession = null
+        ortEnv = null
+        _state.value = InferenceEngineState.Unavailable("Inference engine is closed.")
     }
 }

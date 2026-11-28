@@ -34,7 +34,15 @@ class BleManager @Inject constructor(
 
     fun startScan() {
         if (_state.value is BleState.Scanning) return
-        _state.value = BleState.Scanning
+        if (!BlePermissions.areGranted(context)) {
+            _state.value = BleState.Error("Bluetooth permissions are required to scan for devices")
+            return
+        }
+        val bleScanner = scanner
+        if (bleScanner == null) {
+            _state.value = BleState.Error("Bluetooth LE scanning is unavailable on this device")
+            return
+        }
 
         val filter = ScanFilter.Builder()
             .setServiceUuid(ParcelUuid(VitalWatchUUIDs.SERVICE_UUID))
@@ -53,33 +61,68 @@ class BleManager @Inject constructor(
                 _state.value = BleState.Error("Scan failed: $errorCode")
             }
         }
-        scanner?.startScan(listOf(filter), settings, scanCallback)
+        try {
+            bleScanner.startScan(listOf(filter), settings, scanCallback)
+            _state.value = BleState.Scanning
+        } catch (e: SecurityException) {
+            scanCallback = null
+            _state.value = BleState.Error("Bluetooth scan permission was denied or revoked")
+            Log.e(tag, "Unable to start BLE scan", e)
+        }
     }
 
     fun stopScan() {
-        scanCallback?.let { scanner?.stopScan(it) }
-        scanCallback = null
+        val callback = scanCallback ?: return
+        try {
+            scanner?.stopScan(callback)
+        } catch (e: SecurityException) {
+            Log.e(tag, "Unable to stop BLE scan", e)
+        } finally {
+            scanCallback = null
+            if (_state.value is BleState.Scanning) {
+                _state.value = BleState.Disconnected
+            }
+        }
     }
 
     fun connectToDevice(device: BluetoothDevice) {
-        gattClient?.disconnect()
-        gattClient = VitalWatchGatt(
-            context = context,
-            device = device,
-            stateFlow = _state,
-            onMeasurementComplete = { features ->
-                _state.value = BleState.MeasurementComplete(features)
-            }
-        )
-        gattClient?.connect()
+        if (!BlePermissions.areGranted(context)) {
+            _state.value = BleState.Error("Bluetooth permissions are required to connect")
+            return
+        }
+        try {
+            gattClient?.disconnect()
+            gattClient = VitalWatchGatt(
+                context = context,
+                device = device,
+                stateFlow = _state,
+                onMeasurementComplete = { features ->
+                    _state.value = BleState.MeasurementComplete(features)
+                }
+            )
+            gattClient?.connect()
+        } catch (e: SecurityException) {
+            gattClient = null
+            _state.value = BleState.Error("Bluetooth connection permission was denied or revoked")
+            Log.e(tag, "Unable to connect to BLE device", e)
+        }
     }
 
     fun startMeasurement() {
+        if (!BlePermissions.areGranted(context)) {
+            _state.value = BleState.Error("Bluetooth permissions are required to measure")
+            return
+        }
         if (_state.value !is BleState.Connected) {
             _state.value = BleState.Error("Device not connected")
             return
         }
-        gattClient?.startMeasurement()
+        try {
+            gattClient?.startMeasurement()
+        } catch (e: SecurityException) {
+            _state.value = BleState.Error("Bluetooth permission was denied or revoked")
+            Log.e(tag, "Unable to start BLE measurement", e)
+        }
     }
 
     fun disconnect() {
