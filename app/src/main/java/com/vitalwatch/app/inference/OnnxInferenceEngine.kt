@@ -1,12 +1,18 @@
 package com.vitalwatch.app.inference
 
+/*
+ * NOTE: OnnxInferenceEngine is temporarily commented out to keep the app lightweight
+ * and independent of ML/DL ONNX models during the Login/Register/Auth phase.
+ * Uncomment this file whenever you wish to re-enable on-device inference.
+ */
+
+/*
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.util.Log
 import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import com.vitalwatch.app.domain.model.HRVFeatures
 import com.vitalwatch.app.domain.model.InferenceResult
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -16,10 +22,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.nio.FloatBuffer
 import java.io.FileNotFoundException
+import java.nio.FloatBuffer
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.collections.toLongArray
 
 sealed class InferenceEngineState {
     object Loading : InferenceEngineState()
@@ -65,18 +72,12 @@ class OnnxInferenceEngine @Inject constructor(
         val modelBytes = context.assets.open("glucose_model.onnx").readBytes()
         ortSession = ortEnv?.createSession(modelBytes, OrtSession.SessionOptions())
 
-        // Load normalization params from assets
+        // Load normalization params — deserialize the full NormalizationParams object.
         val paramsJson = context.assets.open("normalization_params.json")
             .bufferedReader().readText()
-        val type = object : TypeToken<Map<String, Map<String, Float>>>() {}.type
-        val raw: Map<String, Map<String, Float>> = Gson().fromJson(paramsJson, type)
-        val featMap = raw.mapValues { (_, v) ->
-            FeatureNorm(
-                min = v["min"] ?: 0f,
-                max = v["max"] ?: 1f
-            )
-        }
-        normParams = NormalizationParams(featMap)
+        val type = object : com.google.gson.reflect.TypeToken<NormalizationParams>() {}.type
+        normParams = Gson().fromJson(paramsJson, type)
+
         _state.value = InferenceEngineState.Ready
         Log.d(tag, "ONNX inference engine initialized")
     }
@@ -87,24 +88,50 @@ class OnnxInferenceEngine @Inject constructor(
             return null
         }
         return try {
-            val rawFeatures = features.toFloatArray()
-            val normalized = normParams?.normalize(rawFeatures) ?: rawFeatures
-
-            // Build input tensor [1, 18]
             val env = ortEnv ?: return null
             val session = ortSession ?: return null
 
-            val floatBuffer = FloatBuffer.wrap(normalized)
-            val shape = longArrayOf(1L, 18L)
+            val rawFeatures = features.toFloatArray()
+            val normalized = normParams?.normalize(rawFeatures) ?: rawFeatures
+
+            // Determine input name and shape dynamically from session or config
+            val inputName = normParams?.inputName ?: session.inputNames.first()
+            val inputInfo = session.inputInfo[inputName]?.info as? ai.onnxruntime.TensorInfo
+            val modelShape = inputInfo?.shape
+
+            val shape = if (modelShape != null && modelShape.isNotEmpty()) {
+                LongArray(modelShape.size) { i ->
+                    val dim = modelShape[i]
+                    if (dim <= 0) 1L else dim
+                }
+            } else {
+                normParams?.inputShape?.toLongArray() ?: longArrayOf(1L, normalized.size.toLong())
+            }
+
+            val requiredElements = shape.fold(1L) { acc, d -> acc * d }.toInt()
+            val bufferArray = FloatArray(requiredElements)
+            val copySize = minOf(normalized.size, requiredElements)
+            System.arraycopy(normalized, 0, bufferArray, 0, copySize)
+
+            val floatBuffer = FloatBuffer.wrap(bufferArray)
             val tensor = OnnxTensor.createTensor(env, floatBuffer, shape)
 
             // Run inference
-            val inputName = session.inputNames.first()
             val result = session.run(mapOf(inputName to tensor))
 
-            // Extract outputs
-            val outputTensor = result[0].value as Array<FloatArray>
-            val glucoseMgdl = outputTensor[0][0]
+            // Extract outputs safely
+            val glucoseMgdl = if (result.size() > 0) {
+                when (val outputValue = result[0].value) {
+                    is Array<*> -> extractFloatFromNestedArray(outputValue)
+                    is FloatArray -> outputValue.firstOrNull() ?: 100f
+                    is Float -> outputValue
+                    is Double -> outputValue.toFloat()
+                    is Number -> outputValue.toFloat()
+                    else -> 100f
+                }
+            } else {
+                100f
+            }
 
             // Derive supplementary estimates from HRV
             val heartRateBpm = if (features.meanNn > 0) 60000f / features.meanNn else 75f
@@ -132,7 +159,18 @@ class OnnxInferenceEngine @Inject constructor(
         }
     }
 
-    // Heuristic BP estimates from HRV (to be replaced by dedicated model)
+    private fun extractFloatFromNestedArray(array: Array<*>): Float {
+        val first = array.firstOrNull() ?: return 100f
+        return when (first) {
+            is FloatArray -> first.firstOrNull() ?: 100f
+            is Array<*> -> extractFloatFromNestedArray(first)
+            is Float -> first
+            is Double -> first.toFloat()
+            is Number -> first.toFloat()
+            else -> 100f
+        }
+    }
+
     private fun estimateSystolic(f: HRVFeatures): Float {
         val base = 120f
         val stressComponent = (f.si - 100f) * 0.05f
@@ -161,3 +199,4 @@ class OnnxInferenceEngine @Inject constructor(
         _state.value = InferenceEngineState.Unavailable("Inference engine is closed.")
     }
 }
+*/

@@ -1,5 +1,6 @@
 package com.vitalwatch.app.presentation.screens.auth
 
+import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -23,12 +24,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vitalwatch.app.presentation.theme.Primary
 import com.vitalwatch.app.presentation.theme.PrimaryDark
+import com.vitalwatch.app.presentation.theme.VitalWatchTheme
 
 @Composable
 fun LoginScreen(
@@ -37,14 +40,28 @@ fun LoginScreen(
     viewModel: AuthViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var passwordVisible by remember { mutableStateOf(false) }
-    val focusManager = LocalFocusManager.current
 
     LaunchedEffect(uiState.isSuccess) {
         if (uiState.isSuccess) onLoginSuccess()
     }
+
+    LoginContent(
+        uiState = uiState,
+        onLogin = { email, password -> viewModel.login(email, password) },
+        onNavigateToRegister = onNavigateToRegister
+    )
+}
+
+@Composable
+fun LoginContent(
+    uiState: AuthUiState,
+    onLogin: (String, String) -> Unit,
+    onNavigateToRegister: () -> Unit
+) {
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(
@@ -136,7 +153,7 @@ fun LoginScreen(
                     keyboardActions = KeyboardActions(
                         onDone = {
                             focusManager.clearFocus()
-                            viewModel.login(email, password)
+                            onLogin(email, password)
                         }
                     ),
                     shape = RoundedCornerShape(12.dp)
@@ -172,7 +189,7 @@ fun LoginScreen(
                 }
 
                 Button(
-                    onClick = { viewModel.login(email, password) },
+                    onClick = { onLogin(email, password) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
@@ -206,5 +223,46 @@ fun LoginScreen(
                 }
             }
         }
+    }
+}
+
+// ==========================================
+// Previews for Android Studio
+// ==========================================
+
+@Preview(name = "Light Mode", showBackground = true)
+@Preview(name = "Dark Mode", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@Composable
+fun LoginScreenPreview() {
+    VitalWatchTheme {
+        LoginContent(
+            uiState = AuthUiState(),
+            onLogin = { _, _ -> },
+            onNavigateToRegister = {}
+        )
+    }
+}
+
+@Preview(name = "Loading State", showBackground = true)
+@Composable
+fun LoginScreenLoadingPreview() {
+    VitalWatchTheme {
+        LoginContent(
+            uiState = AuthUiState(isLoading = true),
+            onLogin = { _, _ -> },
+            onNavigateToRegister = {}
+        )
+    }
+}
+
+@Preview(name = "Error State", showBackground = true)
+@Composable
+fun LoginScreenErrorPreview() {
+    VitalWatchTheme {
+        LoginContent(
+            uiState = AuthUiState(error = "Invalid email or password"),
+            onLogin = { _, _ -> },
+            onNavigateToRegister = {}
+        )
     }
 }

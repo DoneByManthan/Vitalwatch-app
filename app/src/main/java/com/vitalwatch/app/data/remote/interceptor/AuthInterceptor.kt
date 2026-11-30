@@ -1,7 +1,6 @@
 package com.vitalwatch.app.data.remote.interceptor
 
 import com.vitalwatch.app.data.local.dao.UserSessionDao
-import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
 import okhttp3.Response
 import javax.inject.Inject
@@ -13,7 +12,7 @@ class AuthInterceptor @Inject constructor(
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
-        val token = runBlocking { userSessionDao.getSession()?.accessToken }
+        val token = userSessionDao.getSessionSync()?.accessToken
         val request = if (token != null) {
             chain.request().newBuilder()
                 .addHeader("Authorization", "Bearer $token")

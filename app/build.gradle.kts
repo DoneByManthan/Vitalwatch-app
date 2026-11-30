@@ -63,6 +63,11 @@ android {
         buildConfig = true
     }
 
+    androidResources {
+        // Do not package ONNX models or ML params into the APK
+        ignoreAssetsPattern = "*.onnx:normalization_params.json"
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -87,6 +92,7 @@ dependencies {
     // Core
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.material)
 
     // Lifecycle
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -120,8 +126,8 @@ dependencies {
     // WorkManager
     implementation(libs.androidx.work.runtime.ktx)
 
-    // ONNX Runtime
-    implementation(libs.onnxruntime.android)
+    // ONNX Runtime — commented out to keep the app lightweight and independent of ML/DL
+    // implementation(libs.onnxruntime.android)
 
     // Charts
     implementation(libs.mpandroidchart)
@@ -138,8 +144,9 @@ dependencies {
     // Accompanist Permissions
     implementation(libs.accompanist.permissions)
 
-    // Splash Screen API (eliminates black-screen flash on cold start)
-    implementation(libs.androidx.core.splashscreen)
+    // Splash Screen API — kept for future use but NOT called in MainActivity.
+    // The app uses its own SplashScreen.kt Compose composable for the branded splash.
+    // implementation(libs.androidx.core.splashscreen)
 
     // Tests
     testImplementation(libs.junit)

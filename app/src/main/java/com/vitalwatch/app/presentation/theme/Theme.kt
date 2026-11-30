@@ -1,6 +1,8 @@
 package com.vitalwatch.app.presentation.theme
 
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -59,11 +61,10 @@ fun VitalWatchTheme(
 
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as Activity).window
-            // Don't manually set statusBarColor — enableEdgeToEdge() in MainActivity
-            // handles insets. Setting it here conflicts and causes flickering.
-            @Suppress("DEPRECATION")
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            view.context.findActivity()?.window?.let { window ->
+                @Suppress("DEPRECATION")
+                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            }
         }
     }
 
@@ -72,4 +73,13 @@ fun VitalWatchTheme(
         typography = VitalWatchTypography,
         content = content
     )
+}
+
+private fun Context.findActivity(): Activity? {
+    var context = this
+    while (context is ContextWrapper) {
+        if (context is Activity) return context
+        context = context.baseContext
+    }
+    return null
 }

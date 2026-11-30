@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Base application theme: use Theme.SplashScreen so the system splash
-         shows the correct background before Compose renders, preventing black screen. -->
-    <style name="Theme.Vitalwatch" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">#1B6CA8</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
-        <item name="postSplashScreenTheme">@style/Theme.Vitalwatch.Main</item>
-    </style>
-
-    <!-- The theme applied after the splash screen is gone — no ActionBar, edge-to-edge Compose -->
-    <style name="Theme.Vitalwatch.Main" parent="android:Theme.Material.Light.NoActionBar">
+    <!--
+        Pure Compose app — only one XML theme needed.
+        Use android:Theme.Material.Light.NoActionBar (always available, no extra dep).
+        The window background is set to white (#F8F9FA) so there is NO black flash
+        while Jetpack Compose is initialising. The Compose SplashScreen composable
+        in SplashScreen.kt renders immediately after and handles its own branding.
+    -->
+    <style name="Theme.Vitalwatch" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#F8F9FA</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
         <item name="android:statusBarColor">#1B6CA8</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">#F8F9FA</item>
     </style>
 </resources>

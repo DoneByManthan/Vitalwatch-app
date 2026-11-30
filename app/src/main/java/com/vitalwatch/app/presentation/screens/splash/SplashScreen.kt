@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import com.vitalwatch.app.presentation.theme.Primary
 import com.vitalwatch.app.presentation.theme.PrimaryDark
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun SplashScreen(
@@ -28,13 +29,14 @@ fun SplashScreen(
     onNavigateToDashboard: () -> Unit
 ) {
     val currentIsLoggedIn by rememberUpdatedState(isLoggedIn)
-    val scale = remember { Animatable(0.8f) }
-    val alpha = remember { Animatable(0f) }
+    val scale = remember { Animatable(0.85f) }
 
     LaunchedEffect(Unit) {
-        scale.animateTo(1f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy))
-        alpha.animateTo(1f, animationSpec = tween(500))
-        delay(1000)
+        // Run scale animation in parallel with a fixed timeout so it never blocks navigation
+        launch {
+            scale.animateTo(1f, animationSpec = tween(400))
+        }
+        delay(600)
         if (currentIsLoggedIn) onNavigateToDashboard() else onNavigateToLogin()
     }
 

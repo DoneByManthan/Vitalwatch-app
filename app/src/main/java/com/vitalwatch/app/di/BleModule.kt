@@ -1,6 +1,6 @@
 package com.vitalwatch.app.di
 
-import android.bluetooth.BluetoothManager
+// import android.bluetooth.BluetoothManager
 import android.content.Context
 import com.vitalwatch.app.ble.BleManager
 import dagger.Module
@@ -14,18 +14,20 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object BleModule {
 
+    /*
     @Provides
     @Singleton
     fun provideBluetoothManager(@ApplicationContext context: Context): BluetoothManager {
         return context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
     }
+    */
 
     @Provides
     @Singleton
     fun provideBleManager(
-        @ApplicationContext context: Context,
-        bluetoothManager: BluetoothManager
+        @ApplicationContext context: Context
+        // bluetoothManager: BluetoothManager
     ): BleManager {
-        return BleManager(context, bluetoothManager)
+        return BleManager(context)
     }
 }

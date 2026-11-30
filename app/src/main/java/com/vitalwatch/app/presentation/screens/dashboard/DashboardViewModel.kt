@@ -11,8 +11,8 @@ import com.vitalwatch.app.domain.repository.AuthRepository
 import com.vitalwatch.app.domain.repository.ReadingRepository
 import com.vitalwatch.app.domain.usecase.DashboardData
 import com.vitalwatch.app.domain.usecase.GetDashboardUseCase
-import com.vitalwatch.app.inference.OnnxInferenceEngine
-import com.vitalwatch.app.inference.InferenceEngineState
+// import com.vitalwatch.app.inference.OnnxInferenceEngine
+// import com.vitalwatch.app.inference.InferenceEngineState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -35,8 +35,8 @@ class DashboardViewModel @Inject constructor(
     private val getDashboardUseCase: GetDashboardUseCase,
     private val readingRepository: ReadingRepository,
     private val authRepository: AuthRepository,
-    val bleManager: BleManager,
-    private val inferenceEngine: OnnxInferenceEngine
+    val bleManager: BleManager
+    // private val inferenceEngine: OnnxInferenceEngine // Commented out to keep app lightweight & independent of ONNX
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DashboardUiState())
@@ -66,6 +66,10 @@ class DashboardViewModel @Inject constructor(
     }
 
     private fun observeBleResults() {
+        // ONNX Inference is currently disabled so that the app remains lightweight,
+        // fast, and focused purely on Login, Register, Auth, and Dashboard display.
+        // Uncomment the code below whenever re-enabling on-device ML/DL inference:
+        /*
         viewModelScope.launch {
             bleManager.state.collect { state ->
                 if (state is BleState.MeasurementComplete) {
@@ -81,8 +85,6 @@ class DashboardViewModel @Inject constructor(
                     // Read actual signal quality from device status (default 85 if unavailable)
                     val bleConnected = bleManager.state.value
                     val signalQuality = if (bleConnected is BleState.Connected) {
-                        // Battery level is used as a proxy until a dedicated signal quality
-                        // characteristic is exposed by the firmware.
                         bleConnected.battery.coerceIn(0, 100)
                     } else {
                         85
@@ -107,8 +109,6 @@ class DashboardViewModel @Inject constructor(
                         systolicMmhg = result.systolicMmhg,
                         diastolicMmhg = result.diastolicMmhg,
                         heartRateBpm = result.heartRateBpm,
-                        // SpO2 is not yet streamed from watch firmware;
-                        // placeholder until dedicated characteristic added.
                         spo2Percent = 98f,
                         signalQuality = signalQuality,
                         hrvFeaturesJson = features.toString(),
@@ -120,6 +120,7 @@ class DashboardViewModel @Inject constructor(
                 }
             }
         }
+        */
     }
 
     fun startMeasurement() {

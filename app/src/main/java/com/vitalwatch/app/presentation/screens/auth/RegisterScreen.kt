@@ -1,5 +1,6 @@
 package com.vitalwatch.app.presentation.screens.auth
 
+import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -23,12 +24,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vitalwatch.app.presentation.theme.Primary
 import com.vitalwatch.app.presentation.theme.PrimaryDark
+import com.vitalwatch.app.presentation.theme.VitalWatchTheme
 
 @Composable
 fun RegisterScreen(
@@ -37,6 +40,24 @@ fun RegisterScreen(
     viewModel: AuthViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(uiState.isSuccess) {
+        if (uiState.isSuccess) onRegisterSuccess()
+    }
+
+    RegisterContent(
+        uiState = uiState,
+        onRegister = { email, password, fullName -> viewModel.register(email, password, fullName) },
+        onNavigateToLogin = onNavigateToLogin
+    )
+}
+
+@Composable
+fun RegisterContent(
+    uiState: AuthUiState,
+    onRegister: (String, String, String) -> Unit,
+    onNavigateToLogin: () -> Unit
+) {
     var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -46,10 +67,6 @@ fun RegisterScreen(
     var localError by remember { mutableStateOf<String?>(null) }
     val focusManager = LocalFocusManager.current
 
-    LaunchedEffect(uiState.isSuccess) {
-        if (uiState.isSuccess) onRegisterSuccess()
-    }
-
     fun doRegister() {
         localError = null
         when {
@@ -57,7 +74,7 @@ fun RegisterScreen(
             email.isBlank() -> localError = "Email is required"
             password.length < 6 -> localError = "Password must be at least 6 characters"
             password != confirmPassword -> localError = "Passwords do not match"
-            else -> viewModel.register(email.trim(), password, fullName.trim())
+            else -> onRegister(email.trim(), password, fullName.trim())
         }
     }
 
@@ -181,5 +198,46 @@ fun RegisterScreen(
                 TextButton(onClick = onNavigateToLogin) { Text("Sign In", color = MaterialTheme.colorScheme.primary) }
             }
         }
+    }
+}
+
+// ==========================================
+// Previews for Android Studio
+// ==========================================
+
+@Preview(name = "Light Mode", showBackground = true)
+@Preview(name = "Dark Mode", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@Composable
+fun RegisterScreenPreview() {
+    VitalWatchTheme {
+        RegisterContent(
+            uiState = AuthUiState(),
+            onRegister = { _, _, _ -> },
+            onNavigateToLogin = {}
+        )
+    }
+}
+
+@Preview(name = "Loading State", showBackground = true)
+@Composable
+fun RegisterScreenLoadingPreview() {
+    VitalWatchTheme {
+        RegisterContent(
+            uiState = AuthUiState(isLoading = true),
+            onRegister = { _, _, _ -> },
+            onNavigateToLogin = {}
+        )
+    }
+}
+
+@Preview(name = "Error State", showBackground = true)
+@Composable
+fun RegisterScreenErrorPreview() {
+    VitalWatchTheme {
+        RegisterContent(
+            uiState = AuthUiState(error = "An account with this email already exists"),
+            onRegister = { _, _, _ -> },
+            onNavigateToLogin = {}
+        )
     }
 }

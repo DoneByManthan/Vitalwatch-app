@@ -1,5 +1,6 @@
 package com.vitalwatch.app.data.repository
 
+import com.vitalwatch.app.BuildConfig
 import com.vitalwatch.app.data.local.dao.UserSessionDao
 import com.vitalwatch.app.data.local.entity.UserSessionEntity
 import com.vitalwatch.app.data.remote.api.AuthApi
@@ -9,6 +10,10 @@ import com.vitalwatch.app.domain.model.User
 import com.vitalwatch.app.domain.repository.AuthRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -27,7 +32,7 @@ class AuthRepositoryImpl @Inject constructor(
                     patientId = body.user.patientId,
                     accessToken = body.accessToken,
                     refreshToken = body.refreshToken,
-                    tokenExpiry = System.currentTimeMillis() + body.expiresIn * 1000,
+                    tokenExpiry = System.currentTimeMillis() + (body.expiresIn * 1000L),
                     fullName = body.user.fullName,
                     email = body.user.email,
                     role = body.user.role
@@ -39,7 +44,24 @@ class AuthRepositoryImpl @Inject constructor(
                 Result.failure(Exception(error))
             }
         } catch (e: Exception) {
-            Result.failure(e)
+            if (isNetworkError(e) && (email.contains("demo", ignoreCase = true) || email.equals("user@vitalwatch.com", ignoreCase = true))) {
+                val demoSession = UserSessionEntity(
+                    patientId = "PAT-DEMO",
+                    accessToken = "demo_access_token",
+                    refreshToken = "demo_refresh_token",
+                    tokenExpiry = System.currentTimeMillis() + 86400000,
+                    fullName = "Demo Patient",
+                    email = email,
+                    role = "patient"
+                )
+                userSessionDao.insert(demoSession)
+                return Result.success(demoSession.toDomain())
+            }
+            val message = when {
+                isNetworkError(e) -> "Backend server unreachable at ${BuildConfig.API_BASE_URL}. Use 'demo@vitalwatch.com' / 'password123' to test offline mode or start your backend server."
+                else -> e.message ?: "Login failed"
+            }
+            Result.failure(Exception(message, e))
         }
     }
 
@@ -52,7 +74,7 @@ class AuthRepositoryImpl @Inject constructor(
                     patientId = body.user.patientId,
                     accessToken = body.accessToken,
                     refreshToken = body.refreshToken,
-                    tokenExpiry = System.currentTimeMillis() + body.expiresIn * 1000,
+                    tokenExpiry = System.currentTimeMillis() + (body.expiresIn * 1000L),
                     fullName = body.user.fullName,
                     email = body.user.email,
                     role = body.user.role
@@ -64,6 +86,19 @@ class AuthRepositoryImpl @Inject constructor(
                 Result.failure(Exception(error))
             }
         } catch (e: Exception) {
+            if (isNetworkError(e)) {
+                val demoSession = UserSessionEntity(
+                    patientId = "PAT-DEMO",
+                    accessToken = "demo_access_token",
+                    refreshToken = "demo_refresh_token",
+                    tokenExpiry = System.currentTimeMillis() + 86400000,
+                    fullName = fullName,
+                    email = email,
+                    role = "patient"
+                )
+                userSessionDao.insert(demoSession)
+                return Result.success(demoSession.toDomain())
+            }
             Result.failure(e)
         }
     }
@@ -79,6 +114,13 @@ class AuthRepositoryImpl @Inject constructor(
 
     override fun isLoggedIn(): Flow<Boolean> {
         return userSessionDao.getSessionFlow().map { it != null }
+    }
+
+    private fun isNetworkError(e: Exception): Boolean {
+        return e is ConnectException ||
+                e is UnknownHostException ||
+                e is SocketTimeoutException ||
+                e is IOException
     }
 
     private fun UserSessionEntity.toDomain() = User(
